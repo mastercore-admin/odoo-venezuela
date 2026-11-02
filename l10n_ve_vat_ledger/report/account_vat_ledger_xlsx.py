@@ -615,18 +615,8 @@ class AccountVatLedgerXlsx(models.AbstractModel):
             sheet.set_column(5, 21, 30)
             sheet.set_column(5, 22, 30)
             sheet.set_column(5, 23, 30)
-            sheet.set_column(5, 24, 30)
-            sheet.set_column(5, 25, 30)
-            sheet.set_column(5, 26, 30)
-            sheet.set_column(5, 27, 30)
-            sheet.set_column(5, 28, 30)
-            sheet.set_column(5, 29, 30)
-            sheet.set_column(5, 30, 30)
-            sheet.set_column(5, 31, 31)
-            sheet.set_column(5, 32, 32)
-            sheet.set_column(5, 33, 33)
-            sheet.set_column(5, 34, 34)
-            sheet.set_column(5, 35, 35)
+            sheet.set_column(5, 24, 34)
+            sheet.set_column(5, 25, 35)
 # _____________________________________________________________________________________
 # _____________________________________________________________________________________
             if obj.type == 'sale':
@@ -672,22 +662,9 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                 sheet.write(4, 22, '% Alicuota Adicional', cell_format)
                 sheet.write(4, 23, 'Impuesto I.V.A', cell_format)
 
-                # celda adicional No Contribuyente
-                sheet.merge_range('Y4:AH4', 'No Contribuyente', cell_format)
-                sheet.write(4, 24, 'Ventas Internas No Gravadas', cell_format)
-                sheet.write(4, 25, 'Base Imponible', cell_format)
-                sheet.write(4, 26, '% Alicuota.', cell_format)
-                sheet.write(4, 27, 'Impuesto I.V.A', cell_format)
-                sheet.write(4, 28, 'Base Imponible', cell_format)
-                sheet.write(4, 29, '% Alicuota Reducida', cell_format)
-                sheet.write(4, 30, 'Impuesto I.V.A', cell_format)
-                sheet.write(4, 31, 'Base Imponible', cell_format)
-                sheet.write(4, 32, '% Alicuota Adicional', cell_format)
-                sheet.write(4, 33, 'Impuesto I.V.A', cell_format)
-
                 # celda adicional Retención IVA
-                sheet.write(4, 34, 'I.V.A Retenido', cell_format)
-                sheet.write(4, 35, 'I.G.T.F Percibido', cell_format)
+                sheet.write(4, 24, 'I.V.A Retenido', cell_format)
+                sheet.write(4, 25, 'I.G.T.F Percibido', cell_format)
 
             row = 5
             total_base_exento = 0.00
@@ -735,13 +712,6 @@ class AccountVatLedgerXlsx(models.AbstractModel):
             total_base_imponible_contribuyente_15 = 0.00
             total_iva_contribuyente_15 = 0.00
 
-            total_base_exento_no_contribuyente = 0.00
-            total_base_imponible_no_contribuyente_16 = 0.00
-            total_iva_no_contribuyente_16 = 0.00
-            total_base_imponible_no_contribuyente_8 = 0.00
-            total_iva_no_contribuyente_8 = 0.00
-            total_base_imponible_no_contribuyente_15 = 0.00
-            total_iva_no_contribuyente_15 = 0.00
             total_igtf = 0.00
 
             """ 
@@ -827,12 +797,8 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                                     sheet.write(row, 21, '', line)
                                     sheet.write(row, 22, '', line)
                                     sheet.write(row, 23, '', line)
-                                    sheet.write(row, 24, '', line)
+                                    sheet.write(row, 24, amount_reten, line_number)
                                     sheet.write(row, 25, '', line)
-                                    sheet.write(row, 26, '', line)
-                                    sheet.write(row, 27, '', line)
-                                    sheet.write(row, 34, amount_reten, line_number)
-                                    sheet.write(row, 35, '', line)
                                     # mantener listas sincronizadas sin fallar si el elemento
                                     # ya fue eliminado por otra rama del flujo
                                     try:
@@ -965,72 +931,25 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                             total_nota_debito_15 += base_imponible_15
                             total_nota_debito_iva_15 += iva_15
                         
-                        #Contribuyentes
-                        if invoice.partner_id.l10n_latam_identification_type_id.is_vat:
-                            total_base_exento_contribuyente += base_exento if base_exento else 0.00
-                            total_base_imponible_contribuyente_16 += base_imponible if base_imponible else 0.00
-                            total_iva_contribuyente_16 += iva_16 if iva_16 else 0.00
-                            total_base_imponible_contribuyente_8 += base_imponible_8 if base_imponible_8 else 0.00
-                            total_iva_contribuyente_8 += iva_8 if iva_8 else 0.00
-                            total_base_imponible_contribuyente_15 += base_imponible_15 if base_imponible_15 else 0.00
-                            total_iva_contribuyente_15 += iva_15 if iva_15 else 0.00
+                        # One sales block, regardless of the customer's identification type.
+                        total_base_exento_contribuyente += base_exento
+                        total_base_imponible_contribuyente_16 += base_imponible
+                        total_iva_contribuyente_16 += iva_16
+                        total_base_imponible_contribuyente_8 += base_imponible_8
+                        total_iva_contribuyente_8 += iva_8
+                        total_base_imponible_contribuyente_15 += base_imponible_15
+                        total_iva_contribuyente_15 += iva_15
 
-                            sheet.write(row, 14, base_exento, line_number)
-                            sheet.write(row, 15, base_imponible, line_number)
-                            sheet.write(row, 16, alic_16, line_number)
-                            sheet.write(row, 17, iva_16, line_number)
-                            sheet.write(row, 18, base_imponible_8, line_number)
-                            sheet.write(row, 19, alic_8, line_number)
-                            sheet.write(row, 20, iva_8, line_number)
-                            sheet.write(row, 21, base_imponible_15, line_number)
-                            sheet.write(row, 22, alic_15, line_number)
-                            sheet.write(row, 23, iva_15, line_number)
-
-                            sheet.write(row, 24, '', line)
-                            sheet.write(row, 25, '', line)
-                            sheet.write(row, 26, '', line)
-                            sheet.write(row, 27, '', line)
-                            sheet.write(row, 28, '', line)
-                            sheet.write(row, 29, '', line)
-                            sheet.write(row, 30, '', line)
-                            sheet.write(row, 31, '', line)
-                            sheet.write(row, 32, '', line)
-                            sheet.write(row, 33, '', line)
-
-                        #No contribuyentes
-                        else:
-
-                            total_base_exento_no_contribuyente += base_exento if base_exento else 0.00
-                            total_base_imponible_no_contribuyente_16 += base_imponible if base_imponible else 0.00
-                            total_iva_no_contribuyente_16 += iva_16 if iva_16 else 0.00
-                            total_base_imponible_no_contribuyente_8 += base_imponible_8 if base_imponible_8 else 0.00
-                            total_iva_no_contribuyente_8 += iva_8 if iva_8 else 0.00
-                            total_base_imponible_no_contribuyente_15 += base_imponible_15 if base_imponible_15 else 0.00
-                            total_iva_no_contribuyente_15 += iva_15 if iva_15 else 0.00
-
-                            sheet.write(row, 14, '', line)
-                            sheet.write(row, 15, '', line)
-                            sheet.write(row, 16, '', line)
-                            sheet.write(row, 17, '', line)
-                            sheet.write(row, 18, '', line)
-                            sheet.write(row, 19, '', line)
-                            sheet.write(row, 20, '', line)
-                            sheet.write(row, 21, '', line)
-                            sheet.write(row, 22, '', line)
-                            sheet.write(row, 23, '', line)
-
-
-                            sheet.write(row, 24, base_exento, line_number)
-                            sheet.write(row, 25, base_imponible, line_number)
-                            sheet.write(row, 26, alic_16, line_number)
-                            sheet.write(row, 27, iva_16, line_number)
-                            sheet.write(row, 28, base_imponible_8, line_number)
-                            sheet.write(row, 29, alic_8, line_number)
-                            sheet.write(row, 30, iva_8, line_number)
-                            sheet.write(row, 31, base_imponible_15, line_number)
-                            sheet.write(row, 32, alic_15, line_number)
-                            sheet.write(row, 33, iva_15, line_number)
-                            # sheet.write(row, 27, iva, line)
+                        sheet.write(row, 14, base_exento, line_number)
+                        sheet.write(row, 15, base_imponible, line_number)
+                        sheet.write(row, 16, alic_16, line_number)
+                        sheet.write(row, 17, iva_16, line_number)
+                        sheet.write(row, 18, base_imponible_8, line_number)
+                        sheet.write(row, 19, alic_8, line_number)
+                        sheet.write(row, 20, iva_8, line_number)
+                        sheet.write(row, 21, base_imponible_15, line_number)
+                        sheet.write(row, 22, alic_15, line_number)
+                        sheet.write(row, 23, iva_15, line_number)
                     
                         
                          #IGTF
@@ -1044,8 +963,8 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                         #             igtf_amount += pay.igtf_amount_signed
                         #total_igtf += igtf_amount
                         total_igtf += invoice._get_igtf_amount()
-                        sheet.write(row, 34, '', line_number)
-                        sheet.write(row, 35, invoice._get_igtf_amount() , line_number)
+                        sheet.write(row, 24, '', line_number)
+                        sheet.write(row, 25, invoice._get_igtf_amount() , line_number)
                 row += 1
 
             if len(retenciones) >= 1 and obj.type == 'sale':
@@ -1087,23 +1006,13 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                     sheet.write(row, 21, '', line)
                     sheet.write(row, 22, '', line)
                     sheet.write(row, 23, '', line)
-                    sheet.write(row, 24, '', line)
+                    sheet.write(row, 24, amount_reten, line_number)
                     sheet.write(row, 25, '', line)
-                    sheet.write(row, 26, '', line)
-                    sheet.write(row, 28, '', line)
-                    sheet.write(row, 29, '', line)
-                    sheet.write(row, 30, '', line)
-                    sheet.write(row, 31, '', line)
-                    sheet.write(row, 32, '', line)
-                    sheet.write(row, 33, '', line)
-                    sheet.write(row, 34, amount_reten, line_number)
-                    sheet.write(row, 35, '', line)
                     retenciones.remove(reten)
                     row +=1
 
             if obj.type == 'sale':
                 # Totales de "Ventas por cuenta de terceros" (K, L, N)
-                # usando los acumulados de contribuyentes y no contribuyentes.
                 sheet.write((row), 10, 0, line_total)
                 sheet.write((row), 11, 0, line_total)
                 sheet.write((row), 13, 0, line_total)
@@ -1116,15 +1025,8 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                 sheet.write((row), 21, total_base_imponible_contribuyente_15, line_total)
                 sheet.write((row), 23, total_iva_contribuyente_15, line_total)
 
-                sheet.write((row), 24, total_base_exento_no_contribuyente, line_total)
-                sheet.write((row), 25, total_base_imponible_no_contribuyente_16, line_total)
-                sheet.write((row), 27, total_iva_no_contribuyente_16, line_total)
-                sheet.write((row), 28, total_base_imponible_no_contribuyente_8, line_total)
-                sheet.write((row), 30, total_iva_no_contribuyente_8, line_total)
-                sheet.write((row), 31, total_base_imponible_no_contribuyente_15, line_total)
-                sheet.write((row), 33, total_iva_no_contribuyente_15, line_total)
-                sheet.write((row), 34, total_iva_16_retenido, line_total)
-                sheet.write((row), 35, total_igtf, line_total)
+                sheet.write((row), 24, total_iva_16_retenido, line_total)
+                sheet.write((row), 25, total_igtf, line_total)
                 
                 # RESUMEN DE LOS TOTALES VENTAS
                 row +=5
@@ -1135,7 +1037,7 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                 sheet.write((row), 16, 'IGTF percibido', cell_format_1)
 
                 sheet.merge_range('J%s:M%s' % (str(row+2), str(row+2)),  'Total Ventas Internas No Gravadas', title_style)
-                sheet.write((row+1), 13, round(total_base_exento_contribuyente + total_base_exento_no_contribuyente ,2), line_number)
+                sheet.write((row+1), 13, round(total_base_exento_contribuyente, 2), line_number)
                 sheet.write((row+1), 14, 0, line_number)
                 sheet.write((row+1), 15, 0, line_number)
                 sheet.write((row+1), 16, '', line_number)
@@ -1155,17 +1057,17 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                 sheet.write((row+4), 15, 0, line_number)
                 sheet.write((row+4), 16, '', line_number)
                 sheet.merge_range('J%s:M%s' % (str(row+6), str(row+6)), 'Total Ventas Internas afectadas sólo alícuota general 16.00%', title_style)
-                sheet.write((row+5), 13, round(total_base_imponible_contribuyente_16 + total_base_imponible_no_contribuyente_16 - total_nota_credito_16 - total_nota_debito_16,2), line_number)
+                sheet.write((row+5), 13, round(total_base_imponible_contribuyente_16 - total_nota_credito_16 - total_nota_debito_16,2), line_number)
                 sheet.write((row+5), 14, total_iva_16, line_number)
                 sheet.write((row+5), 15, total_iva_16_retenido, line_number)
                 sheet.write((row+5), 16, '', line_number)
                 sheet.merge_range('J%s:M%s' % (str(row+7), str(row+7)), 'Total Ventas Internas afectadas sólo alícuota reducida 8.00%', title_style)
-                sheet.write((row+6), 13, round(total_base_imponible_contribuyente_8 + total_base_imponible_no_contribuyente_8 - total_nota_credito_8 - total_nota_debito_8,2), line_number)
+                sheet.write((row+6), 13, round(total_base_imponible_contribuyente_8 - total_nota_credito_8 - total_nota_debito_8,2), line_number)
                 sheet.write((row+6), 14, total_iva_8, line_number)
                 sheet.write((row+6), 15, 0, line_number)
                 sheet.write((row+6), 16, '', line_number)
                 sheet.merge_range('J%s:M%s' % (str(row+8), str(row+8)), 'Total Ventas Internas afectadas  más adicional 15.00%', title_style)
-                sheet.write((row+7), 13, round(total_base_imponible_contribuyente_15 + total_base_imponible_no_contribuyente_15 - total_nota_credito_15 - total_nota_debito_15,2), line_number)
+                sheet.write((row+7), 13, round(total_base_imponible_contribuyente_15 - total_nota_credito_15 - total_nota_debito_15,2), line_number)
                 sheet.write((row+7), 14, total_iva_15, line_number)
                 sheet.write((row+7), 15, 0, line_number)
                 sheet.write((row+7), 16, '', line_number)
@@ -1200,9 +1102,9 @@ class AccountVatLedgerXlsx(models.AbstractModel):
                 sheet.write((row+13), 15, '',line_number)
                 sheet.write((row+13), 16, '',line_number)
                 sheet.merge_range('J%s:M%s' % (str(row+15), str(row+15)), 'Total:', title_style)
-                sheet.write((row+14), 13, total_base_exento_contribuyente + total_base_exento_no_contribuyente + total_base_imponible_contribuyente_16 + total_base_imponible_no_contribuyente_16\
-                        + total_base_imponible_contribuyente_8 + total_base_imponible_no_contribuyente_8 \
-                        + total_base_imponible_contribuyente_15 + total_base_imponible_no_contribuyente_15
+                sheet.write((row+14), 13, total_base_exento_contribuyente + total_base_imponible_contribuyente_16\
+                        + total_base_imponible_contribuyente_8 \
+                        + total_base_imponible_contribuyente_15
                               + total_base_exento_credito \
                                     + total_base_exento_debito,line_number)
                 sheet.write((row+14), 14, (total_iva_16 + total_iva_8 + total_iva_15 + \
