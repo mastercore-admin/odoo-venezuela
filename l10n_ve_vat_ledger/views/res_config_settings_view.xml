@@ -8,6 +8,11 @@
             <div id="venezuela_localization_section" position="attributes">
                 <attribute name="invisible">0</attribute>
             </div>
+            <xpath expr="//block[@id='venezuela_localization']" position="inside">
+                <setting id="l10n_ve_sale_vat_book_format" string="Libro IVA de ventas" company_dependent="1">
+                    <field name="l10n_ve_sale_vat_book_format"/>
+                </setting>
+            </xpath>
         </field>
     </record>
 </odoo>
