@@ -174,10 +174,15 @@ class AccountSaleVatLedgerXlsx(models.AbstractModel):
         })
         title = workbook.add_format({'bold': True, 'border': 1, 'text_wrap': True})
         text = workbook.add_format({'border': 1, 'text_wrap': True})
-        number = workbook.add_format({'border': 1, 'num_format': '#,##0.00'})
-        date_format = workbook.add_format({'border': 1, 'num_format': 'dd-mm-yyyy'})
+        centered_text = workbook.add_format({'border': 1, 'text_wrap': True, 'align': 'center'})
+        number = workbook.add_format({'border': 1, 'num_format': '#,##0.00', 'align': 'center'})
+        date_format = workbook.add_format({'border': 1, 'num_format': 'dd-mm-yyyy', 'align': 'center'})
         total_format = workbook.add_format({
             'border': 1, 'bold': True, 'num_format': '#,##0.00', 'fg_color': '#f0f0f0',
+            'align': 'center',
+        })
+        total_label = workbook.add_format({
+            'border': 1, 'bold': True, 'fg_color': '#f0f0f0', 'align': 'left',
         })
         company = ledger.company_id
         sheet.merge_range('A1:D1', company.name, title)
@@ -205,6 +210,11 @@ class AccountSaleVatLedgerXlsx(models.AbstractModel):
         for prefix in ('', 'digital_'):
             for rate in (16, 8, 15):
                 numeric_keys.update((prefix + 'base_%s' % rate, prefix + 'iva_%s' % rate))
+        identifier_keys = {
+            'operation', 'document', 'control', 'voucher', 'affected', 'vat',
+            'manual_invoice', 'manual_control', 'manual_debit', 'z_number', 'printer',
+            'invoice_from', 'invoice_to', 'debit_document', 'credit_document', 'third_rate',
+        }
         totals = dict.fromkeys(numeric_keys, 0.0)
         summaries = {}
         for row, entry in enumerate(entries, start=5):
@@ -221,7 +231,9 @@ class AccountSaleVatLedgerXlsx(models.AbstractModel):
             for column, (key, label) in enumerate(columns):
                 value = values.get(key, '')
                 style = date_format if key in ('date', 'withholding_date') else (
-                    number if key in numeric_keys else text
+                    number if key in numeric_keys else (
+                        centered_text if key in identifier_keys or key.startswith(('alic_', 'digital_alic_')) else text
+                    )
                 )
                 # Document numbers are strings so fiscal leading zeros survive.
                 if isinstance(value, str) and value:
@@ -232,7 +244,8 @@ class AccountSaleVatLedgerXlsx(models.AbstractModel):
                     totals[key] += value
         row = 5 + len(entries)
         for column, (key, label) in enumerate(columns):
-            sheet.write(row, column, 'TOTAL' if key == 'partner' else totals.get(key, ''), total_format)
+            sheet.write(row, column, 'TOTAL' if key == 'partner' else totals.get(key, ''),
+                        total_label if key == 'partner' else total_format)
         row += 4
         sheet.merge_range(row, 0, row, 3, 'RESUMEN GENERAL', header)
         for column, label in enumerate(('Base / exentos', 'Debito fiscal', 'IVA retenido'), start=4):
@@ -248,7 +261,7 @@ class AccountSaleVatLedgerXlsx(models.AbstractModel):
             sheet.write(row, 4, self._round_book_amount(base), number)
             sheet.write(row, 5, self._round_book_amount(tax), number)
         row += 1
-        sheet.merge_range(row, 0, row, 3, 'TOTAL', total_format)
+        sheet.merge_range(row, 0, row, 3, 'TOTAL', total_label)
         sheet.write(row, 4, self._round_book_amount(sum(value[0] for value in summaries.values())), total_format)
         sheet.write(row, 5, self._round_book_amount(sum(value[1] for value in summaries.values())), total_format)
         sheet.write(row, 6, self._round_book_amount(totals['withheld']), total_format)
