@@ -50,54 +50,48 @@ class AccountTax(models.Model):
                 selected_debt_taxed = 0.0
                 if to_pay.currency_id.id != payment_group.company_id.currency_id.id:
                     foreign_currency =True
-                taxes = [
-                    'IVA (16.0%) compras','IVA (8.0%) compras',
-                    'IVA (31.0%) compras','IVA (15.0%) compras'
-                ]
                 if to_pay.move_id.line_ids:
-                    for abg in to_pay.move_id.line_ids:
-                        if abg.name in taxes:
-                            tax_amount = abg.debit if abg.debit else abg.credit
-                            alic = alicuota
-                            withholding_amount = abg.debit*alicuota if abg.debit else abg.credit*alicuota
-                            tax = abg.name.split('(')[1].split('%')[0]
-                            tax_key = float(tax)
-                            # Use tax_base_amount first. If it is not available, infer
-                            # the base from tax amount and alicuota to avoid empty bases.
-                            invoice_amount = abs(abg.tax_base_amount)
-                            if not invoice_amount and tax_key:
-                                invoice_amount = abs(tax_amount / (tax_key / 100.0))
-                            withholdable_invoiced_amount += invoice_amount
+                    for abg in to_pay.move_id._get_vat_withholding_tax_lines():
+                        tax_amount = abg.debit if abg.debit else abg.credit
+                        alic = alicuota
+                        withholding_amount = abg.debit*alicuota if abg.debit else abg.credit*alicuota
+                        tax_key = abg.tax_line_id.amount
+                        # Use tax_base_amount first. If it is not available, infer
+                        # the base from tax amount and alicuota to avoid empty bases.
+                        invoice_amount = abs(abg.tax_base_amount)
+                        if not invoice_amount and tax_key:
+                            invoice_amount = abs(tax_amount / (tax_key / 100.0))
+                        withholdable_invoiced_amount += invoice_amount
 
-                            if foreign_currency:
-                                selected_debt_taxed += abg.amount_currency if abg.amount_currency  >= 0 else -abg.amount_currency
-                            else:
-                                selected_debt_taxed += tax_amount
-                            exent_amount_ids = to_pay.move_id.line_ids\
-                                .filtered(lambda x: x.tax_ids\
-                                          .filtered(lambda y: y.amount == 0.00))
-                            base_exento = 0
-                            for exent in exent_amount_ids:
-                                if exent.tax_ids:
-                                    if exent.tax_ids[0].amount == 0.00:
-                                        base_exento += exent.debit
-                                        if exent.credit:
-                                            base_exento += (exent.credit * -1.00)
-                            if tax_key not in distribution_by_alic:
-                                distribution_by_alic[tax_key] = {
-                                    'invoice_amount': 0.0,
-                                    'tax_amount': 0.0,
-                                    'alic': tax_key,
-                                    'withholding_amount': 0.0,
-                                    'untaxed_amount': base_exento,
-                                }
-                            distribution_by_alic[tax_key]['invoice_amount'] += invoice_amount
-                            distribution_by_alic[tax_key]['tax_amount'] += tax_amount
-                            distribution_by_alic[tax_key]['withholding_amount'] += withholding_amount
-                            distribution_by_alic[tax_key]['untaxed_amount'] = max(
-                                distribution_by_alic[tax_key]['untaxed_amount'],
-                                base_exento,
-                            )
+                        if foreign_currency:
+                            selected_debt_taxed += abg.amount_currency if abg.amount_currency  >= 0 else -abg.amount_currency
+                        else:
+                            selected_debt_taxed += tax_amount
+                        exent_amount_ids = to_pay.move_id.line_ids\
+                            .filtered(lambda x: x.display_type != 'cogs' and x.tax_ids\
+                                      .filtered(lambda y: y.amount == 0.00))
+                        base_exento = 0
+                        for exent in exent_amount_ids:
+                            if exent.tax_ids:
+                                if exent.tax_ids[0].amount == 0.00:
+                                    base_exento += exent.debit
+                                    if exent.credit:
+                                        base_exento += (exent.credit * -1.00)
+                        if tax_key not in distribution_by_alic:
+                            distribution_by_alic[tax_key] = {
+                                'invoice_amount': 0.0,
+                                'tax_amount': 0.0,
+                                'alic': tax_key,
+                                'withholding_amount': 0.0,
+                                'untaxed_amount': base_exento,
+                            }
+                        distribution_by_alic[tax_key]['invoice_amount'] += invoice_amount
+                        distribution_by_alic[tax_key]['tax_amount'] += tax_amount
+                        distribution_by_alic[tax_key]['withholding_amount'] += withholding_amount
+                        distribution_by_alic[tax_key]['untaxed_amount'] = max(
+                            distribution_by_alic[tax_key]['untaxed_amount'],
+                            base_exento,
+                        )
                     for tax_key in sorted(distribution_by_alic.keys()):
                         distribution.append((0, 0, distribution_by_alic[tax_key]))
                     if distribution:

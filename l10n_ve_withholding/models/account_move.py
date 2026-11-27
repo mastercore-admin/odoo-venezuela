@@ -16,6 +16,17 @@ _logger = logging.getLogger(__name__)
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    def _get_vat_withholding_tax_lines(self):
+        """Return purchase VAT lines, excluding inventory valuation entries."""
+        self.ensure_one()
+        return self.line_ids.filtered(
+            lambda line: line.display_type != 'cogs'
+            and line.tax_line_id
+            and line.tax_line_id.type_tax_use == 'purchase'
+            and line.tax_line_id.amount_type == 'percent'
+            and line.tax_line_id.amount in (8.0, 15.0, 16.0, 31.0)
+        )
+
     l10n_ve_document_number = fields.Char(
         'Control Number', size=80,
         help="Number used to manage pre-printed invoices, by law you will"
