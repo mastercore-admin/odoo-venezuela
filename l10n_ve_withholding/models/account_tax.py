@@ -50,21 +50,26 @@ class AccountTax(models.Model):
                 selected_debt_taxed = 0.0
                 if to_pay.currency_id.id != payment_group.company_id.currency_id.id:
                     foreign_currency =True
+                sign = -1.0 if to_pay.move_id.move_type == 'in_refund' else 1.0
                 if to_pay.move_id.line_ids:
                     for abg in to_pay.move_id._get_vat_withholding_tax_lines():
-                        tax_amount = abg.debit if abg.debit else abg.credit
+                        # Valuation adjustments may also be genuine tax lines.
+                        # Preserve their signs so offsetting entries cancel out.
+                        tax_amount = abg.balance * sign
                         alic = alicuota
-                        withholding_amount = abg.debit*alicuota if abg.debit else abg.credit*alicuota
+                        withholding_amount = tax_amount * alicuota
                         tax_key = abg.tax_line_id.amount
                         # Use tax_base_amount first. If it is not available, infer
                         # the base from tax amount and alicuota to avoid empty bases.
                         invoice_amount = abs(abg.tax_base_amount)
+                        if tax_amount < 0:
+                            invoice_amount *= -1.0
                         if not invoice_amount and tax_key:
-                            invoice_amount = abs(tax_amount / (tax_key / 100.0))
+                            invoice_amount = tax_amount / (tax_key / 100.0)
                         withholdable_invoiced_amount += invoice_amount
 
                         if foreign_currency:
-                            selected_debt_taxed += abg.amount_currency if abg.amount_currency  >= 0 else -abg.amount_currency
+                            selected_debt_taxed += abg.amount_currency * sign
                         else:
                             selected_debt_taxed += tax_amount
                         exent_amount_ids = to_pay.move_id.line_ids\
