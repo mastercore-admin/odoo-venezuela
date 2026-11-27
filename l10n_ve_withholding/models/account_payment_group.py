@@ -98,6 +98,9 @@ class AccountPaymentGroup(models.Model):
         'to_pay_move_line_ids.amount_residual_currency',
         'to_pay_move_line_ids.currency_id',
         'to_pay_move_line_ids.move_id',
+        'to_pay_move_line_ids.move_id.line_ids.balance',
+        'to_pay_move_line_ids.move_id.line_ids.display_type',
+        'to_pay_move_line_ids.move_id.line_ids.tax_line_id',
         'payment_date',
         'currency_id',
     )
@@ -105,18 +108,11 @@ class AccountPaymentGroup(models.Model):
         for rec in self:
             selected_debt_taxed = 0.0
             for line in rec.to_pay_move_line_ids._origin:
-                #this is conditional used to vat retention
-                for li in line.move_id.line_ids:
-                    if li.name in [
-                        'IVA (16.0%) compras',
-                        'IVA (8.0%) compras',
-                        'IVA (31.0%) compras',
-                        'IVA (15.0%) compras',
-                    ]:
-                        if line.move_id.move_type == 'in_refund':
-                            selected_debt_taxed += li.credit
-                        else:
-                            selected_debt_taxed += li.debit
+                for li in line.move_id._get_vat_withholding_tax_lines():
+                    if line.move_id.move_type == 'in_refund':
+                        selected_debt_taxed += li.credit
+                    else:
+                        selected_debt_taxed += li.debit
 
             rec.selected_debt_taxed = selected_debt_taxed
 
