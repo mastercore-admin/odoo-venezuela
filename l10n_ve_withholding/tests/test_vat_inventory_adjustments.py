@@ -48,7 +48,7 @@ class TestVatInventoryAdjustments(TransactionCase):
             'vat_retention': '75',
         })
 
-    def _make_invoice(self, move_type='in_invoice', rate=16.0):
+    def _make_invoice(self, move_type='in_invoice', rate=16.0, tax_adjustments=False):
         self.vat.amount = rate
         refund = move_type == 'in_refund'
         repartitions = (
@@ -69,6 +69,16 @@ class TestVatInventoryAdjustments(TransactionCase):
             'amount_currency': -tax_amount if refund else tax_amount,
         }
         lines = [Command.create(tax_values)]
+        if tax_adjustments:
+            for adjustment in (2081.49, -2081.49):
+                balance = -adjustment if refund else adjustment
+                values = dict(tax_values, **{
+                    'tax_base_amount': 13009.31 if adjustment > 0 else -13009.31,
+                    'debit': max(balance, 0),
+                    'credit': max(-balance, 0),
+                    'amount_currency': balance,
+                })
+                lines.append(Command.create(values))
         for debit, credit in ((2081.49, 0), (0, 2081.49)):
             lines.append(Command.create({
                 'name': self.vat.name,
@@ -114,7 +124,15 @@ class TestVatInventoryAdjustments(TransactionCase):
         self.assertEqual(currency.round(distribution['withholding_amount']), expected_withholding)
 
     def test_supplier_invoice_b697981(self):
-        self._assert_invoice_amounts(self._make_invoice(), 28406.90, 21305.18)
+        self._assert_invoice_amounts(
+            self._make_invoice(tax_adjustments=True), 28406.90, 21305.18,
+        )
+
+    def test_refund_with_offsetting_tax_adjustments(self):
+        self._assert_invoice_amounts(
+            self._make_invoice('in_refund', tax_adjustments=True),
+            28406.90, 21305.18,
+        )
 
     def test_supplier_refund(self):
         self._assert_invoice_amounts(

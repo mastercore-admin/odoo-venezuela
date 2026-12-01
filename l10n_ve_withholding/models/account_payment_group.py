@@ -108,11 +108,9 @@ class AccountPaymentGroup(models.Model):
         for rec in self:
             selected_debt_taxed = 0.0
             for line in rec.to_pay_move_line_ids._origin:
+                sign = -1.0 if line.move_id.move_type == 'in_refund' else 1.0
                 for li in line.move_id._get_vat_withholding_tax_lines():
-                    if line.move_id.move_type == 'in_refund':
-                        selected_debt_taxed += li.credit
-                    else:
-                        selected_debt_taxed += li.debit
+                    selected_debt_taxed += li.balance * sign
 
             rec.selected_debt_taxed = selected_debt_taxed
 
