@@ -14,6 +14,7 @@ import logging
 
 _logger = logging.getLogger(__name__)
 
+_SALE_BOOK_RELATION_FIELDS = {'journal_ids', 'invoice_ids', 'withholding_ids', 'sale_book_z_ids'}
 
 
 class AccountVatLedger(models.Model):
@@ -149,12 +150,70 @@ class AccountVatLedger(models.Model):
 
     def _get_sale_book_context(self):
         companies = self._get_sale_book_companies()
-        return dict(self.env.context, allowed_company_ids=companies.ids)
+        return dict(self.env.context, allowed_company_ids=(self.company_id | companies).ids)
+
+    @api.model
+    def _get_sale_book_fields_spec(self, specification, company_ids):
+        return {
+            name: dict(spec, context=dict(spec.get('context') or {}, allowed_company_ids=company_ids))
+            if name in _SALE_BOOK_RELATION_FIELDS else spec
+            for name, spec in specification.items()
+        }
+
+    @api.readonly
+    def web_read(self, specification):
+        relations = _SALE_BOOK_RELATION_FIELDS.intersection(specification)
+        if not self or not relations:
+            return super().web_read(specification)
+
+        self.check_access('read')
+        consolidated = self.filtered(lambda book: book.type == 'sale' and book.sale_book_scope == 'consolidated')
+        if not consolidated:
+            return super().web_read(specification)
+
+        values = super(AccountVatLedger, self - consolidated).web_read(specification)
+        for books in consolidated.grouped('company_id').values():
+            context = books[0]._get_sale_book_context()
+            scoped = books.with_context(context)
+            # A prior read with only the principal active may have cached incomplete relations.
+            scoped.invalidate_recordset(list(relations))
+            spec = self._get_sale_book_fields_spec(specification, context['allowed_company_ids'])
+            values.extend(super(AccountVatLedger, scoped).web_read(spec))
+        by_id = {value['id']: value for value in values}
+        return [by_id[record.id] for record in self]
+
+    def onchange(self, values, field_names, fields_spec):
+        if not _SALE_BOOK_RELATION_FIELDS.intersection(fields_spec):
+            return super().onchange(values, field_names, fields_spec)
+
+        if self:
+            self.ensure_one()
+            self.check_access('read')
+        current_type = self.type if self else self.env.context.get('default_type')
+        current_scope = self.sale_book_scope if self else self.env.context.get('default_sale_book_scope')
+        if values.get('type', current_type) != 'sale' or 'consolidated' not in (
+            current_scope, values.get('sale_book_scope', current_scope),
+        ):
+            return super().onchange(values, field_names, fields_spec)
+
+        default_company_id = self.company_id.id if self else self.env.context.get('default_company_id', self.env.company.id)
+        company_id = values.get('company_id', default_company_id)
+        company = self.env['res.company'].browse(company_id)
+        if not company or company.parent_id:
+            return super().onchange(values, field_names, fields_spec)
+
+        book = self.new({'company_id': company_id, 'type': 'sale', 'sale_book_scope': 'consolidated'})
+        context = book._get_sale_book_context()
+        # The field spec may still contain the company scope from before the onchange.
+        spec = self._get_sale_book_fields_spec(fields_spec, context['allowed_company_ids'])
+        return super(AccountVatLedger, self.with_context(context)).onchange(values, field_names, spec)
 
     def _get_sale_book_source_data(self):
         self.ensure_one()
         scoped = self.with_context(self._get_sale_book_context())
-        company_ids = scoped._get_sale_book_companies().ids
+        if scoped.id and scoped.sale_book_scope == 'consolidated':
+            scoped.invalidate_recordset(['journal_ids'])
+        company_ids = scoped.env.context['allowed_company_ids']
         invoices = scoped.env['account.move'].search([
             ('company_id', 'in', company_ids), ('journal_id', 'in', scoped.journal_ids.ids),
             ('move_type', 'in', ['out_invoice', 'out_refund']),
